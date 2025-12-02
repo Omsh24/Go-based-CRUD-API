@@ -97,37 +97,68 @@ func deleteAllMovie() int64 {
 	return deleteCnt.DeletedCount
 }
 
-// get all collections
+// // get all collections
+// func getAllMovies() []primitive.M {
+// 	// this means we are trying to find all (bson.M{}) from the collection
+// 	cur, err := collection.Find(context.Background(), bson.M{})
+// 	if err != nil {
+// 		log.Fatal(err)
+// 	}
+
+// 	// cur (or cursor) is a large iterable object that contains alot of data, we can iterate through
+// 	// it using .Next (kinda like a Linked list)
+// 	var movies []primitive.M
+
+// 	for cur.Next(context.Background()) {
+// 		var movie bson.M
+// 		err := cur.Decode(movie)
+// 		if err != nil {
+// 			log.Fatal(err)
+// 		}
+// 		movies = append(movies, movie)
+// 	}
+
+// 	defer cur.Close(context.Background())
+// 	return movies
+// }
 func getAllMovies() []primitive.M {
-	// this means we are trying to find all (bson.M{}) from the collection
-	cur, err := collection.Find(context.Background(), bson.M{})
-	if err != nil {
-		log.Fatal(err)
-	}
+    ctx := context.Background()
 
-	// cur (or cursor) is a large iterable object that contains alot of data, we can iterate through
-	// it using .Next (kinda like a Linked list)
-	var movies []primitive.M
+    cur, err := collection.Find(ctx, bson.M{})
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer cur.Close(ctx)
 
-	for cur.Next(context.Background()) {
-		var movie bson.M
-		err := cur.Decode(movie)
-		if err != nil {
-			log.Fatal(err)
-		}
-		movies = append(movies, movie)
-	}
+    var movies []primitive.M
+    for cur.Next(ctx) {
+        var movie bson.M
+        if err := cur.Decode(&movie); err != nil { // <-- pass pointer
+            log.Fatal("cursor decode error:", err)
+        }
+        movies = append(movies, movie)
+    }
 
-	defer cur.Close(context.Background())
-	return movies
+    if err := cur.Err(); err != nil {
+        log.Fatal("cursor iteration error:", err)
+    }
+
+    return movies
 }
+
 
 // Actual controllers that we will be sending to routes folder
+// func GetMyAllMovies(w http.ResponseWriter, r *http.Request) {
+// 	w.Header().Set("Content-Type", "application/x-www-form-urlencoded")
+// 	allMovies := getAllMovies()
+// 	json.NewEncoder(w).Encode(allMovies)
+// }
 func GetMyAllMovies(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/x-www-form-urlencoded")
-	allMovies := getAllMovies()
-	json.NewEncoder(w).Encode(allMovies)
+    w.Header().Set("Content-Type", "application/json")
+    allMovies := getAllMovies()
+    json.NewEncoder(w).Encode(allMovies)
 }
+
 
 func CreateMovie(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/x-www-form-urlencoded")
@@ -147,7 +178,8 @@ func MarkedAsWatched(w http.ResponseWriter, r *http.Request) {
 	params := mux.Vars(r) // Now params will have key value pairs
 	updateOneMovie(params["id"])
 
-	json.NewEncoder(w).Encode(params)
+	response := "Marked the movie as watched with id " + params["id"]
+	json.NewEncoder(w).Encode(response)
 }
 
 func DeleteAMovie(w http.ResponseWriter, r *http.Request) {
@@ -157,7 +189,8 @@ func DeleteAMovie(w http.ResponseWriter, r *http.Request) {
 	params := mux.Vars(r) // Now params will have key value pairs
 	deleteOneMovie(params["id"])
 
-	json.NewEncoder(w).Encode(params)
+	response := "Deleted the movie with id " + params["id"]
+	json.NewEncoder(w).Encode(response)
 }
 
 func DeleteAllMovies(w http.ResponseWriter, r *http.Request) {
